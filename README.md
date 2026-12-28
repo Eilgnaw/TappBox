@@ -1,52 +1,56 @@
-# TappBox · 灵犀表盒
+# TappBox
 
-> 基于 **WAMR (WebAssembly Micro Runtime) + LVGL v9 + TuyaOpen AI** 打造的圆形 AMOLED 智能桌面伴侣与嵌入式小程序容器。
+<p align="center">
+  <b>English</b> | <a href="./README_zh.md">简体中文</a>
+</p>
 
-**TappBox** 面向 **微雪 Waveshare `T5-E1-Touch-AMOLED-1.75`**（Tuya T5-E1 / BK7258，466×466 圆形触控 AMOLED 屏）开发，同时提供 1:1 的 macOS 桌面模拟器。它在一颗 MCU 上集成了 **WebAssembly 沙箱小程序运行环境**、**全双工 AI 语音助手与桌面表情宠物**、**圆形 AMOLED 极简交互桌面** 以及 **电池供电分级省电管理**，并深度适配 **TuyaOpenIDE 插件** 的一体化开发与烧录工作流。
+> A circular AMOLED smart desktop companion and embedded mini-program container powered by **WAMR (WebAssembly Micro Runtime) + LVGL v9 + TuyaOpen AI**.
 
----
-
-## 核心亮点
-
-- **WAMR WebAssembly 沙箱小程序容器**
-  - 内置 **WAMR 2.2.0** 解释器（PSRAM 托管堆）与自定义 `.tapp` v2 打包格式（含 CRC32 校验、清单与内嵌 PNG/WAV 资源）。
-  - 提供完整的 C SDK（`sdk/c/tapp_sdk.h`）：UI 控件、RGB565 2D 绘图、多页路由动画、定时器、KV 存储、HTTP/TCP/HTTPD/MQTT 网络、局域网发现、音频播放/录音、六轴 IMU、AI 语音/工具调用等 10+ 原生桥接能力。
-  - **动态安装与安全隔离**：支持从 **SD 卡（`/sdcard`）** 或 **局域网 HTTP 应用商店** 动态下载安装 `.tapp` 小程序；小程序运行异常（Trap）时自动安全回收并返回桌面，不影响系统稳定。
-- **全双工 AI 语音伴侣 + 灵动表情桌宠**
-  - 基于 **TuyaOpen AI** 实现 **Opus 实时上行 + 流式 MP3 TTS 播报 + 本地「你好涂鸦」KWS 唤醒 + 硬件 AEC/VAD**。
-  - **600ms 全双工打断预录缓冲**：TTS 播报期间持续滚动缓存 AEC 降噪后的麦克风音频，语音打断瞬间连同开头几个字完整上送云端 ASR，告别「能打断但吞开头字」的痛点。
-  - **纯黑 AMOLED 表情宠物**：支持眨眼、眼神追踪、摸头/连点彩蛋、六轴敲桌/晃动反馈、AI 情绪联动与早安/午饭/下午茶/晚安/久坐主动关怀提醒。
-- **466×466 圆形 AMOLED 深度定制体验**
-  - 专属圆形 AMOLED **开机光环动画**与**长按关机倒计时界面**。
-  - 支持 **蜂窝灵动云** / **环形曲率列表** 双桌面视图、**数字表盘** / **表情宠物** 双待机页（左右滑动切换、上滑解锁）、**0°/90°/180°/270° 四方向旋转**，以及内置系统应用（设置、应用商店、文件管理、相册）。
-- **电池供电与分级省电管理**
-  - 支持板载 `bat_adc` 电量采集（去极值平均 + 指数滤波 + 1S 锂电放电曲线）与 `bat_chg` 充电状态识别，在锁屏、桌面顶栏和设置页实时显示电量百分比与充电状态。
-  - **分级省电策略**：电池亮屏自动启用 CPU + Wi-Fi DTIM 低功耗并智能限制亮度上限；自动/手动息屏时向 CO5300 发送 `0x28`+`0x10` 实现真正断发光休眠，同步休眠 QMI8658 六轴、暂停高频定时器并加深 Wi-Fi DTIM；支持设置中开关**息屏语音唤醒**；超低电量（≤ 3.35V）自动拉低电源锁存保护电池防过放。
-- **macOS 1:1 圆形桌面模拟器**
-  - 基于 SDL2 + LVGL v9 + WAMR + libcurl，无需实体硬件即可在电脑上完整预览 466×466 圆形界面、调试自研 Wasm 小程序与本地应用商店。
+**TappBox** targets the **Waveshare `T5-E1-Touch-AMOLED-1.75`** development board (Tuya T5-E1 / BK7258, 466×466 round touch AMOLED) and ships with a 1:1 macOS desktop simulator. On a single MCU, it combines a **sandboxed WebAssembly mini-program runtime**, a **full-duplex AI voice assistant & emoji pet companion**, a **circular AMOLED UI launcher**, and **battery-aware tiered power management** — fully integrated with the **TuyaOpenIDE** plugin workflow.
 
 ---
 
-## 系统架构
+## Key Highlights
+
+- **WAMR WebAssembly Sandboxed Mini-Program Container**
+  - Embedded **WAMR 2.2.0** interpreter (PSRAM-backed heap) with a custom `.tapp` v2 package format (CRC32 integrity check, JSON manifest, bundled PNG/WAV assets).
+  - Rich C SDK (`sdk/c/tapp_sdk.h`): UI widgets, RGB565 2D canvas & particle renderer, multi-page slide router, timers, KV storage, HTTP/TCP/HTTPD/MQTT networking, LAN room discovery, audio playback/recording, 6-axis IMU, and AI voice/tool bridges.
+  - **Dynamic Installation & Fault Isolation**: Install `.tapp` packages dynamically from an **SD card (`/sdcard`)** or a **LAN HTTP App Store**; WebAssembly traps are caught cleanly and return to the launcher without crashing the firmware.
+- **Full-Duplex AI Voice Companion & Emoji Pet**
+  - Powered by **TuyaOpen AI** with **Opus uplink + streaming MP3 TTS + local KWS wake-word ("你好涂鸦") + hardware AEC/VAD**.
+  - **600ms Full-Duplex Barge-in Pre-Roll Buffer**: Continuously buffers AEC-cleaned microphone audio during TTS playback so interrupting the AI mid-sentence preserves your opening words instead of clipping them.
+  - **AMOLED Pure-Black Emoji Pet**: Smooth eye blinking, gaze tracking, tap/petting combos, QMI8658 desk-knock/shake reactions, AI emotion sync, and scheduled daily care reminders.
+- **Purpose-Built 466×466 Circular AMOLED UI**
+  - Custom circular AMOLED **boot ring animation** and **long-press shutdown countdown overlay**.
+  - **Honeycomb Cloud** & **Curved Circular List** dual desktop modes, **Clock Watchface** & **Emoji Pet** dual standby screens (swipe horizontally to switch, swipe up to unlock), **0°/90°/180°/270° rotation**, and built-in system apps (Settings, App Store, File Manager, Gallery).
+- **Battery Power & Tiered Power-Saving Management**
+  - Onboard `bat_adc` voltage sensing (trimmed-mean + EMA filter + 1S Li-Po discharge curve) and `bat_chg` charge-state detection, displayed live on the lock screen, desktop status pill, and Settings.
+  - **Tiered Power Policy**: Enables CPU + Wi-Fi DTIM low-power mode and caps screen brightness on battery; true CO5300 AMOLED sleep (`0x28` Display OFF + `0x10` Sleep IN) on auto/manual screen-off; pauses high-frequency timers, puts QMI8658 IMU to sleep, deepens Wi-Fi DTIM, offers a Settings toggle for **screen-off voice wakeup**, and triggers safe auto-shutdown at critical battery voltage (≤ 3.35V).
+- **1:1 macOS Desktop Simulator**
+  - Built with SDL2 + LVGL v9 + WAMR + libcurl so you can prototype and test `.tapp` mini-programs at 466×466 without flashing hardware.
+
+---
+
+## System Architecture
 
 ```mermaid
 flowchart TB
-    subgraph Apps["Wasm 小程序生态 (.tapp v2)"]
-        A1["14 款内置示例小程序"]
-        A2["SD 卡 / HTTP 应用商店动态安装"]
+    subgraph Apps["Wasm Mini-Program Ecosystem (.tapp v2)"]
+        A1["14 Built-in Example Mini-Programs"]
+        A2["SD Card & HTTP App Store Dynamic Install"]
     end
 
-    subgraph Runtime["TappBox 核心运行时 (LVGL v9 + WAMR 2.2.0)"]
-        UI["圆形桌面 Launcher · 锁屏表盘 · 表情桌宠 · 系统应用"]
-        WAMR["WAMR 沙箱解释器 & Native Host Bridge"]
-        AI["TuyaOpen AI 引擎 (KWS / AEC+VAD / 600ms 打断预录 / TTS)"]
-        PWR["电源管理 (ADC 电量 / 充电检测 / CO5300 息屏 / Wi-Fi+CPU LP)"]
+    subgraph Runtime["TappBox Core Runtime (LVGL v9 + WAMR 2.2.0)"]
+        UI["Circular Launcher, Watchface, Pet Companion & System Apps"]
+        WAMR["WAMR Sandbox Interpreter & Native Host Bridge"]
+        AI["TuyaOpen AI Engine (KWS, AEC/VAD, 600ms Barge-in Pre-Roll, TTS)"]
+        PWR["Power Manager (ADC Battery, Charge Detect, CO5300 Sleep, Wi-Fi/CPU LP)"]
     end
 
     subgraph HW["Waveshare T5-E1-Touch-AMOLED-1.75 (Tuya T5AI / BK7258)"]
-        DISP["1.75\" 466×466 AMOLED (CO5300 QSPI) + CST9217 触控"]
-        SENSOR["QMI8658 六轴 IMU + 双麦 AEC 音频 + SD 卡槽"]
-        BAT["锂电接口 MX1.25 (GPIO13 ADC / GPIO30 充电 / GPIO18-19 开关机)"]
+        DISP["1.75-inch 466x466 AMOLED (CO5300 QSPI) + CST9217 Touch"]
+        SENSOR["QMI8658 6-Axis IMU + Dual-Mic AEC Audio + TF/SD Card"]
+        BAT["MX1.25 Li-Po (GPIO13 ADC, GPIO30 Charge, GPIO18-19 Power)"]
     end
 
     Apps --> WAMR
@@ -58,130 +62,189 @@ flowchart TB
 
 ---
 
-## 支持硬件与开发板
+## Supported Hardware & Development Board
 
-本项目主目标开发板为 **微雪 Waveshare `T5-E1-Touch-AMOLED-1.75`**（TuyaOpen 板级配置：`WAVESHARE_T5AI_TOUCH_AMOLED_1_75`）：
+The primary target board is **Waveshare `T5-E1-Touch-AMOLED-1.75`** (TuyaOpen board target: `WAVESHARE_T5AI_TOUCH_AMOLED_1_75`):
 
-| 项目 | 规格说明 |
+| Component | Specification |
 | :--- | :--- |
-| **开发板型号** | Waveshare **T5-E1-Touch-AMOLED-1.75**（`WAVESHARE_T5AI_TOUCH_AMOLED_1_75`） |
-| **主控模组 / 芯片** | **Tuya T5-E1 (BK7258)** · ARM Cortex-M33 @ 480 MHz · Wi-Fi 6 + BLE 5.4 |
-| **存储资源** | 8 MB Flash + 16 MB PSRAM |
-| **显示屏** | 1.75 英寸圆形 AMOLED，466×466 RGB565，驱动 IC **CO5300**（QSPI 80 MHz） |
-| **触摸屏** | 电容触控 **CST9217**（I2C0：SCL=GPIO20，SDA=GPIO21） |
-| **运动传感器** | 6 轴 IMU **QMI8658**（与触控共用 I2C0，地址 `0x6B`） |
-| **音频** | 板载双路麦克风（MIC1 拾音 + MIC2 AEC 回采）+ 功放（`pa_ctrl`=GPIO28） |
-| **按键与电源管理** | Home 键（GPIO12）、电源键 `sys_out`（GPIO18，短按息屏/亮屏，长按 3s 关机）、电源锁存 `sys_en`（GPIO19）、电池电压 `bat_adc`（GPIO13 / ADC0 CH15）、充电状态 `bat_chg`（GPIO30） |
-| **扩展存储** | 板载 TF/SD 卡槽（SDIO：GPIO2/3/4/5/10/11，CD=GPIO8） |
+| **Development Board** | Waveshare **T5-E1-Touch-AMOLED-1.75** (`WAVESHARE_T5AI_TOUCH_AMOLED_1_75`) |
+| **SoC / Module** | **Tuya T5-E1 (BK7258)** · ARM Cortex-M33 @ 480 MHz · Wi-Fi 6 + BLE 5.4 |
+| **Memory** | 8 MB Flash + 16 MB PSRAM |
+| **Display** | 1.75-inch round AMOLED, 466×466 RGB565, **CO5300** controller (QSPI 80 MHz) |
+| **Touch** | Capacitive **CST9217** (I2C0: SCL=GPIO20, SDA=GPIO21) |
+| **IMU** | 6-axis **QMI8658** (shared I2C0, address `0x6B`) |
+| **Audio** | Dual-mic AEC input (MIC1 + MIC2 reference) + Speaker PA (`pa_ctrl`=GPIO28) |
+| **Buttons & Power** | Home key (GPIO12), Power key `sys_out` (GPIO18: short press screen on/off, hold 3s power off), Power latch `sys_en` (GPIO19), Battery ADC `bat_adc` (GPIO13 / ADC0 CH15), Charge status `bat_chg` (GPIO30) |
+| **Storage** | Onboard TF/SD card slot (SDIO: GPIO2/3/4/5/10/11, CD=GPIO8) |
 
 ---
 
-## 使用 TuyaOpenIDE 插件开发与烧录（推荐）
+## Building & Flashing with the TuyaOpenIDE Plugin (Recommended)
 
-本项目基于 **TuyaOpen** 标准工程结构创建，强烈推荐使用 **VS Code / Cursor 安装 `TuyaOpenIDE` 插件** 进行一站式开发、授权、编译与烧录：
+This project follows the standard **TuyaOpen** workspace layout and is designed to work seamlessly with the **TuyaOpenIDE** extension in **VS Code / Cursor**:
 
-1. **安装插件**：在 VS Code / Cursor 扩展商店搜索并安装 **TuyaOpenIDE** 插件，使用它打开本仓库根目录（插件会自动识别 `tuyaopen.project.ini` 与 `WAVESHARE_T5AI_TOUCH_AMOLED_1_75` 板级配置，并自动部署 T5AI 工具链与 `TuyaOpenSDK`）。
-2. **配置涂鸦云 AI 授权码（切勿提交到仓库）**：
-   - 复制模板文件：
+1. **Install TuyaOpenIDE**: Search for **TuyaOpenIDE** in the VS Code / Cursor Extensions Marketplace, install it, and open the repository root. The plugin automatically detects `tuyaopen.project.ini` and the `WAVESHARE_T5AI_TOUCH_AMOLED_1_75` board, and provisions the T5AI SDK and ARM toolchain.
+2. **Configure TuyaOpen AI Credentials (Keep Out of Git)**:
+   - Copy the local template:
      ```bash
      cp source/embedded/include/tapp_ai_config.local.h.example \
         source/embedded/include/tapp_ai_config.local.h
      ```
-   - 在 `source/embedded/include/tapp_ai_config.local.h`（已被 `.gitignore` 忽略）中填入你在涂鸦开发者平台创建的 `TAPP_TUYA_PRODUCT_ID`、`TAPP_TUYA_UUID` 和 32 位 `TAPP_TUYA_AUTHKEY`；
-   - 或直接通过 **TuyaOpenIDE 插件 → 设备授权 / 开发者平台面板** 完成授权与云端产品同步。
-3. **编译与烧录**：
-   - **插件方式**：在 TuyaOpenIDE 侧边栏点击 **Build（编译）** → 连接开发板 Type-C 数据线 → 点击 **Flash（烧录）** → 打开 **Serial Monitor（串口监视器）** 查看实时日志。
-   - **命令行方式**（在 TuyaOpenIDE 集成终端或激活 TuyaOpen 环境后）：
+   - Fill in your `TAPP_TUYA_PRODUCT_ID`, `TAPP_TUYA_UUID`, and 32-character `TAPP_TUYA_AUTHKEY` inside `tapp_ai_config.local.h` (already listed in `.gitignore`), **or** authorize the device directly via the **TuyaOpenIDE Developer Platform** panel.
+3. **Build, Flash & Monitor**:
+   - **Via TuyaOpenIDE UI**: Click **Build** → connect the board via USB-C → click **Flash** → open **Serial Monitor**.
+   - **Via CLI** (inside the TuyaOpenIDE terminal):
      ```bash
      cd source/embedded
-     tos.py check   # 检查 SDK 与工具链环境
-     tos.py build   # 编译生成 TappBox_QIO_1.0.0.bin
-     tos.py flash   # 烧录固件到开发板
+     tos.py check   # Verify SDK & toolchain
+     tos.py build   # Output: TappBox_QIO_1.0.0.bin
+     tos.py flash   # Flash to device
      ```
 
 ---
 
-## 内置 14 款示例小程序（`examples/`）
+## Mini-Program Development Guide (Including AI Vibe-Coding)
 
-| 小程序 | 目录 | 核心能力演示 |
-| :--- | :--- | :--- |
-| **斗蛐蛐** | `cricket_battle` | 局域网广播发现 + 4 位房间码 TCP 双人联机对战 + 精灵图 + 真实虫鸣 WAV |
-| **AI 语音助手** | `voice_chat` | 涂鸦全双工语音对话、实时字幕与唤醒交互 |
-| **电子水族箱** | `aquarium` | 麦克风吹泡泡 + 语音喂鱼 + 透明 PNG 资源 |
-| **2048** | `game_2048` | 手势滑动 + 合成音效 + KV 最高分持久化 |
-| **星云粒子** | `particles` | 400 颗 RGB565 拖尾粒子 @ 30 FPS 渲染 |
-| **六轴骰子** | `imu_dice` | QMI8658 摇晃物理掷骰子 |
-| **水平仪** | `imu_level` | QMI8658 实时倾角气泡水平仪 |
-| **电子木鱼** | `wooden_fish` | 敲击动画、功德计数持久化与音效 |
-| **声源雷达** | `sound_radar` | 麦克风实时音量波形与雷达视觉 |
-| **反应力测试** | `reaction` | 毫秒级触控反应计时 |
-| **呼吸训练** | `breathing` | 圆形律动呼吸引导动画 |
-| **秒表** | `stopwatch` | 高精度计时与计次 |
-| **网络工具箱** | `net_toolbox` | HTTP GET / TCP / 内嵌 HTTP 服务器（`:8088`）/ MQTT 3.1.1 |
-| **UI 路由演示** | `ui_demo` | 多页滑动路由、定时器、KV 存储与 Wasm Trap 容错恢复 |
+Every TappBox mini-program is a lightweight **C → WebAssembly (`.wasm`)** module packaged into a `.tapp` archive with its `manifest.json` and optional `assets/` (PNG/WAV).
 
----
-
-## 目录结构
+### 1. Minimal Mini-Program Structure
 
 ```text
-TappBox/
-├── source/
-│   ├── embedded/                    # TuyaOpen T5AI 固件源码 (tos.py build)
-│   │   ├── include/
-│   │   │   ├── tapp_embedded.h      # 固件各子系统统一接口
-│   │   │   ├── tapp_ai_config.h     # 涂鸦凭据入口（自动引入本地忽略文件）
-│   │   │   └── tapp_ai_config.local.h.example
-│   │   └── src/                     # Launcher、Pet、AI、Power、IMU、Audio、Net、WAMR Runtime、系统应用
-│   └── miniapp/                     # 涂鸦智能面板小程序模板 (Ray)
-├── simulator/                       # macOS 466×466 圆形 AMOLED 桌面模拟器 (SDL2 + LVGL v9 + WAMR)
-├── sdk/
-│   ├── c/tapp_sdk.h                 # Wasm 小程序 C SDK 头文件
-│   └── fonts/                       # 嵌入式精简中文字库 (普惠体 16px)
-├── tools/
-│   ├── tapp.py                      # 小程序 CLI：new / build / pack (.tapp v2) / install
-│   ├── gen_embedded_apps.py         # 将示例 .tapp 打包嵌入固件 C 数组
-│   └── store_server.py              # 本地 HTTP 应用商店服务 (:9000)
-├── examples/                        # 14 款 Wasm 示例小程序源码
-├── docs/architecture.md             # 架构设计文档
-└── tuyaopen.project.ini             # TuyaOpenIDE 工程描述文件
+examples/my_app/
+├── manifest.json     # App ID, name, version, memoryPages, tickMs, permissions
+├── main.c            # C source using #include "tapp_sdk.h"
+└── assets/           # Optional PNG icons/sprites & WAV sound effects
+```
+
+A mini-program implements up to 5 exported lifecycle hooks:
+
+| Exported Hook | Purpose |
+| :--- | :--- |
+| `TAPP_EXPORT void app_on_launch(void)` | Called once on startup (load KV state, init variables) |
+| `TAPP_EXPORT void page_on_load(int32_t page_id, int32_t param)` | Build LVGL UI widgets for the current page via `sys_ui_*` |
+| `TAPP_EXPORT void on_ui_event(int32_t cb_id, int32_t event_type)` | Handle button clicks (`TAPP_EVENT_CLICK`) and timers (`TAPP_EVENT_TIMER`) |
+| `TAPP_EXPORT void app_on_tick(void)` | Periodic game/animation loop (interval set by `tickMs` in `manifest.json`) |
+| `TAPP_EXPORT void app_on_destroy(void)` | Cleanup hook when the user exits |
+
+### 2. Build, Pack & Test Loop
+
+```bash
+# Scaffold a new mini-program
+python3 tools/tapp.py new examples/my_app --id com.tappbox.myapp --name "My App"
+
+# Compile C -> WebAssembly (requires clang with wasm32 target / wasi-sdk)
+python3 tools/tapp.py build examples/my_app
+
+# Pack into a .tapp v2 archive (with CRC32 + assets)
+python3 tools/tapp.py pack examples/my_app -o store/my_app.tapp
+
+# Preview immediately in the macOS 466x466 simulator
+./simulator/build/tappbox-sim --install store/my_app.tapp
+```
+
+**Deploying to the real T5AI hardware**:
+- **Method A (SD Card)**: Copy `store/my_app.tapp` onto the TF card and install it directly from the device's built-in **File Manager** app.
+- **Method B (LAN App Store)**: Run `python3 tools/store_server.py --dir store --port 9000` on your computer and download it from the device's **App Store** app.
+- **Method C (Bundle into Firmware)**: Run `python3 tools/gen_embedded_apps.py` to regenerate `source/embedded/src/tapp_embedded_apps_data.c`, then rebuild with `tos.py build`.
+
+### 3. Fast AI-Assisted Mini-Program Creation (Vibe-Coding Prompt)
+
+Because the entire SDK lives in a single header (`sdk/c/tapp_sdk.h`) and each example is a compact single-file C app, **AI coding assistants (Antigravity, Cursor, Claude Code, etc.) can build a complete `.tapp` mini-program in one turn**.
+
+Paste the following prompt into your AI assistant while inside the `TappBox` workspace:
+
+```text
+Please create a new TappBox Wasm mini-program in `examples/<your_app_name>/`.
+
+Reference files to read first:
+1. `sdk/c/tapp_sdk.h` (all available sys_ui, sys_gfx, sys_audio, sys_imu, sys_sys, sys_net, sys_ai APIs)
+2. `examples/wooden_fish/main.c` and `examples/wooden_fish/manifest.json` (clean single-file reference)
+
+Requirements:
+- App idea: <describe your app/game here, e.g. "A Pomodoro focus timer with circular progress arc, chime sound, and tap-to-pause">
+- Target display: 466x466 circular AMOLED (pure black #000000 background; keep interactive buttons inside the circular safe zone, ~60px away from corners)
+- Freestanding Wasm C: do NOT depend on libc printf/malloc; use small static buffers and the helper functions in `tapp_sdk.h`
+- Export `app_on_launch`, `page_on_load`, `on_ui_event`, `app_on_tick` (if needed), and `app_on_destroy` with `TAPP_EXPORT`
+- After writing `manifest.json` and `main.c`, build and pack it with:
+  `python3 tools/tapp.py build examples/<your_app_name>`
+  `python3 tools/tapp.py pack examples/<your_app_name> -o store/<your_app_name>.tapp`
 ```
 
 ---
 
-## 快速体验：macOS 桌面模拟器 & 自研小程序
+## 14 Built-in Example Mini-Programs (`examples/`)
+
+| Mini-Program | Directory | Highlights |
+| :--- | :--- | :--- |
+| **Cricket Battle** | `cricket_battle` | LAN discovery + 4-digit PIN TCP multiplayer + sprites + real chirp WAV |
+| **AI Voice Chat** | `voice_chat` | Full-duplex TuyaOpen AI voice conversation & live captions |
+| **Aquarium** | `aquarium` | Mic blow bubbles + voice feeding + transparent PNG assets |
+| **2048** | `game_2048` | Swipe puzzle + musical merge tones + KV high-score persistence |
+| **Nebula Particles** | `particles` | 400 RGB565 trailing particles @ 30 FPS |
+| **IMU Dice** | `imu_dice` | QMI8658 shake-to-roll physical dice |
+| **Spirit Level** | `imu_level` | QMI8658 real-time tilt bubble level |
+| **Wooden Fish** | `wooden_fish` | Tap/shake counter + animated ring + KV persistence + tone |
+| **Sound Radar** | `sound_radar` | Real-time microphone level & circular radar visualizer |
+| **Reaction Test** | `reaction` | Millisecond touch reaction speed benchmark |
+| **Breathing Guide** | `breathing` | Circular rhythmic breathing animation |
+| **Stopwatch** | `stopwatch` | High-precision stopwatch with lap tracking |
+| **Net Toolbox** | `net_toolbox` | HTTP GET / TCP / embedded HTTP server (`:8088`) / MQTT 3.1.1 |
+| **UI Router Demo** | `ui_demo` | Multi-page slide transitions, timers, KV storage & Wasm trap recovery |
+
+---
+
+## Quick Start (macOS Desktop Simulator)
 
 ```bash
-# 1. 编译 466×466 圆形桌面模拟器
+# 1. Build the 466x466 circular simulator
 cmake -S simulator -B simulator/build -G Ninja
 cmake --build simulator/build
 
-# 2. 编译、打包并安装示例小程序
+# 2. Build, pack, and install sample mini-programs
 for app in particles ui_demo game_2048 net_toolbox aquarium cricket_battle; do
   python3 tools/tapp.py build examples/$app
   python3 tools/tapp.py pack examples/$app -o store/$app.tapp
   ./simulator/build/tappbox-sim --install store/$app.tapp --check-only
 done
 
-# 3. 启动模拟器（在锁屏表盘上滑解锁，左右滑切换时钟/表情桌宠）
+# 3. Launch TappBox Simulator (swipe up to unlock, swipe left/right to switch watchface & pet)
 ./simulator/build/tappbox-sim
 
-# 可选：启动本地 HTTP 应用商店
+# Optional: start local HTTP App Store server in another terminal
 python3 tools/store_server.py --dir store --port 9000
-```
-
-创建并打包你自己的 Wasm 小程序：
-
-```bash
-python3 tools/tapp.py new examples/my_app --id com.tappbox.myapp --name "我的应用"
-python3 tools/tapp.py build examples/my_app
-python3 tools/tapp.py pack examples/my_app -o store/my_app.tapp
-./simulator/build/tappbox-sim --install store/my_app.tapp
 ```
 
 ---
 
-## 安全与开源提示
+## Project Layout
 
-- 请勿将个人涂鸦 `PID` / `UUID` / `AUTHKEY` 或 Wi-Fi 密码硬编码进受追踪的源码文件；
-- 本地凭据请统一写在 `source/embedded/include/tapp_ai_config.local.h`（已加入 `.gitignore`）。
+```text
+TappBox/
+├── source/
+│   ├── embedded/                    # TuyaOpen T5AI firmware (`tos.py build`)
+│   │   ├── include/
+│   │   │   ├── tapp_embedded.h      # Unified firmware subsystem headers
+│   │   │   ├── tapp_ai_config.h     # Credential entry (auto-includes gitignored local file)
+│   │   │   └── tapp_ai_config.local.h.example
+│   │   └── src/                     # Launcher, Pet, AI, Power, IMU, Audio, Net, WAMR Runtime, System Apps
+│   └── miniapp/                     # Tuya Panel miniapp template (Ray)
+├── simulator/                       # macOS 466x466 circular AMOLED simulator (SDL2 + LVGL v9 + WAMR)
+├── sdk/
+│   ├── c/tapp_sdk.h                 # Wasm Mini-Program C SDK
+│   └── fonts/                       # Embedded CJK font (PuHui 16px)
+├── tools/
+│   ├── tapp.py                      # Mini-program CLI: new / build / pack (.tapp v2) / install
+│   ├── gen_embedded_apps.py         # Bundle .tapp apps into firmware C array
+│   └── store_server.py              # Local HTTP App Store server (:9000)
+├── examples/                        # 14 Wasm mini-program sources
+├── docs/architecture.md             # Architecture design document
+└── tuyaopen.project.ini             # TuyaOpenIDE project descriptor
+```
+
+---
+
+## Security Notice
+
+- Never commit your personal Tuya `PID`, `UUID`, `AUTHKEY`, or Wi-Fi passwords into tracked source files.
+- Always store local credentials in `source/embedded/include/tapp_ai_config.local.h` (ignored by `.gitignore`).
