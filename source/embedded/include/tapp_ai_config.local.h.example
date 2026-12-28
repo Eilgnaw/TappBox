@@ -1,0 +1,15 @@
+#ifndef TAPP_AI_CONFIG_LOCAL_H
+#define TAPP_AI_CONFIG_LOCAL_H
+
+/* Copy this file to `tapp_ai_config.local.h` (gitignored) and fill in your
+ * TuyaOpen Developer Platform credentials before building firmware.
+ *
+ * You can also configure credentials at runtime via TuyaOpenIDE or tal_kv keys:
+ *   "tb_tuya_pid", "tb_tuya_uuid", "tb_tuya_authkey"
+ */
+#define TAPP_TUYA_PRODUCT_ID "YOUR_TUYA_PRODUCT_ID"
+#define TAPP_TUYA_UUID       "YOUR_TUYA_UUID"
+/* Note: Tuya AUTHKEY is strictly 32 characters. */
+#define TAPP_TUYA_AUTHKEY    "YOUR_32_CHAR_TUYA_AUTHKEY_HERE00"
+
+#endif /* TAPP_AI_CONFIG_LOCAL_H */

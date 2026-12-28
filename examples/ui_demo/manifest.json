@@ -1,0 +1,12 @@
+{
+  "id": "com.demo.uidemo",
+  "name": "界面路由",
+  "version": "1.0.0",
+  "icon": "icon.png",
+  "entry": "app.wasm",
+  "runtime": "wasm",
+  "memoryPages": 2,
+  "stackSizeKB": 16,
+  "tickMs": 0,
+  "minApiVersion": 1
+}

@@ -1,0 +1,11 @@
+{
+  "id": "com.demo.imulevel",
+  "name": "六轴水平仪",
+  "version": "1.0.0",
+  "entry": "app.wasm",
+  "runtime": "wasm",
+  "memoryPages": 2,
+  "stackSizeKB": 16,
+  "tickMs": 33,
+  "permissions": ["imu", "audio"]
+}

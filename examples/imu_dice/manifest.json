@@ -1,0 +1,11 @@
+{
+  "id": "com.demo.imudice",
+  "name": "摇一摇骰子",
+  "version": "1.1.0",
+  "entry": "app.wasm",
+  "runtime": "wasm",
+  "memoryPages": 2,
+  "stackSizeKB": 16,
+  "tickMs": 45,
+  "permissions": ["audio", "imu"]
+}

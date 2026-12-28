@@ -1,0 +1,12 @@
+{
+  "id": "com.demo.particles",
+  "name": "星云粒子",
+  "version": "1.0.0",
+  "icon": "icon.png",
+  "entry": "app.wasm",
+  "runtime": "wasm",
+  "memoryPages": 2,
+  "stackSizeKB": 16,
+  "tickMs": 33,
+  "minApiVersion": 1
+}

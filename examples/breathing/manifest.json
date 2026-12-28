@@ -1,0 +1,11 @@
+{
+  "id": "com.store.breathe",
+  "name": "禅意呼吸",
+  "version": "1.0.0",
+  "entry": "app.wasm",
+  "runtime": "wasm",
+  "memoryPages": 2,
+  "stackSizeKB": 16,
+  "tickMs": 40,
+  "permissions": ["audio"]
+}

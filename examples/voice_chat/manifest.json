@@ -1,0 +1,13 @@
+{
+  "id": "com.demo.voicechat",
+  "name": "语音助手",
+  "version": "1.1.0",
+  "icon": "icon.png",
+  "entry": "app.wasm",
+  "runtime": "wasm",
+  "memoryPages": 2,
+  "stackSizeKB": 16,
+  "tickMs": 50,
+  "minApiVersion": 1,
+  "permissions": ["audio", "mic", "asr", "tts", "ai"]
+}

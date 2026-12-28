@@ -1,0 +1,13 @@
+{
+  "id": "com.demo.cricket",
+  "name": "电子斗蛐蛐",
+  "version": "1.0.0",
+  "icon": "icon.png",
+  "entry": "app.wasm",
+  "runtime": "wasm",
+  "memoryPages": 3,
+  "stackSizeKB": 16,
+  "tickMs": 33,
+  "minApiVersion": 1,
+  "permissions": ["lan", "tcp", "audio", "mic"]
+}

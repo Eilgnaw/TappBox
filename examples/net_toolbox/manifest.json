@@ -1,0 +1,13 @@
+{
+  "id": "com.demo.nettoolbox",
+  "name": "网络工具箱",
+  "version": "1.0.0",
+  "icon": "icon.png",
+  "entry": "app.wasm",
+  "runtime": "wasm",
+  "memoryPages": 2,
+  "stackSizeKB": 16,
+  "tickMs": 0,
+  "minApiVersion": 1,
+  "permissions": ["net", "tcp", "httpd", "mqtt"]
+}

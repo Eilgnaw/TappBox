@@ -1,0 +1,36 @@
+# OS / editor
+.DS_Store
+*.swp
+*~
+__pycache__/
+*.pyc
+
+# Local IDE & AI agent workspace files
+.vscode/
+.agents/
+.claude/
+.github/modernize/
+AGENTS.md
+CLAUDE.md
+
+# TuyaOpen IDE — machine-local bridge, private platform snapshots & runtime status
+.tuyaopen/ide/
+.tuyaopen/platform/
+.tuyaopen/status.json
+
+# Local TuyaOpen AI credentials (NEVER commit authorization keys)
+source/embedded/include/tapp_ai_config.local.h
+
+# Embedded firmware build & distribution outputs
+source/embedded/.build/
+source/embedded/build/
+source/embedded/dist/
+source/miniapp/node_modules/
+source/miniapp/dist/
+
+# TappBox desktop simulator & generated runtime artifacts
+simulator/build/
+apps/
+system/
+store/*.tapp
+examples/*/*.wasm

@@ -1,0 +1,11 @@
+{
+  "id": "com.store.reaction",
+  "name": "反应力测试",
+  "version": "1.0.0",
+  "entry": "app.wasm",
+  "runtime": "wasm",
+  "memoryPages": 2,
+  "stackSizeKB": 16,
+  "tickMs": 20,
+  "permissions": ["audio", "storage"]
+}
