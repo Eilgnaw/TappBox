@@ -69,7 +69,7 @@
 #define TTS_EVT_STOP       2
 #define TTS_EVT_ERROR      3
 
-#define AI_PCM_RING_BYTES  (16000 * 2) /* 1s @ 16kHz 16-bit mono */
+#define AI_PCM_RING_BYTES  (16000 * 2 * 5) /* 5s @ 16kHz 16-bit mono in PSRAM (survives TTS stop latency) */
 #define AI_PCM_SLICE_BYTES (2560)      /* 80ms @ 16kHz 16-bit mono */
 #define AI_TEXT_MAX        512
 
@@ -96,6 +96,7 @@ static struct {
     bool                 booted;
     bool                 iot_inited;
     bool                 mqtt_connected;
+    bool                 agent_inited;
     bool                 agent_ready;
     bool                 player_ready;
     bool                 kws_inited;
@@ -110,6 +111,8 @@ static struct {
     bool                 proactive_cfg;     /* user setting from KV ("tb_ai_proact"), default true */
     bool                 app_owns_ai;       /* true while a mini-program called sys_ai_init() */
     bool                 power_sleeping;    /* true while screen-off power-save suspends KWS */
+    volatile bool        pending_kws_wake;  /* deferred from KWS audio callback to ai_upload_thread */
+    volatile int32_t     pending_kws_word;
     uint32_t             perf_stop_ms;
     bool                 perf_got_asr;
     bool                 perf_got_nlg;
@@ -133,6 +136,7 @@ static struct {
     uint32_t             vad_diag_ms;
     uint32_t             tts_start_ms;
     uint32_t             barge_speech_ms;
+    bool                 barge_streaming; /* true while streaming full-duplex barge-in audio to cloud during TTS */
     bool                 nlg_in_stream;
     bool                 tts_playing;
     bool                 has_pid;
@@ -610,7 +614,12 @@ static void mcp_ui_async_cb(void *ud)
         }
         tapp_runtime_dispatch_ai_tool(a->ival, (int32_t)strlen(a->str));
     } else if (a->action == 7) {
+        tapp_launcher_go_home();
         tapp_launcher_set_standby_mode((uint8_t)a->ival);
+        tapp_launcher_lock(true);
+    } else if (a->action == 8) {
+        tapp_launcher_go_home();
+        tapp_launcher_lock(true);
     }
     tal_free(a);
 }
@@ -735,7 +744,9 @@ static OPERATE_RET ai_mcp_cb(CHAR_T *sid, CHAR_T *eid, CONST ty_cJSON *json, VOI
             ty_cJSON_AddItemToObject(p, "app_id", a);
             mcp_add_tool(tools, "launch_app", "Open/launch a TappBox mini-program by id or name.", p, "app_id");
         }
-        mcp_add_tool(tools, "go_home", "Close current app and return to the TappBox home screen.", NULL, NULL);
+        mcp_add_tool(tools, "go_home", "Close current app and return to the app list home screen (应用列表).", NULL, NULL);
+        mcp_add_tool(tools, "go_standby", "Close current app and return to the standby/lock screen (clock watchface or emoji pet). Call when user asks to go back to standby, watchface, lock screen, or pet screen (返回待机/回到表盘/锁屏/回到宠物界面).", NULL, NULL);
+        mcp_add_tool(tools, "exit_wakeup", "End continuous voice conversation and exit wakeup state back to silent idle (waiting for wake word). Call when user says 退下/拜拜/再见/退出唤醒/结束对话/不用了/休息吧/闭嘴.", NULL, NULL);
         mcp_add_tool(tools, "open_settings", "Open TappBox system settings.", NULL, NULL);
         {
             ty_cJSON *p = ty_cJSON_CreateObject();
@@ -890,7 +901,18 @@ static OPERATE_RET ai_mcp_cb(CHAR_T *sid, CHAR_T *eid, CONST ty_cJSON *json, VOI
         }
         if (strcmp(tname, "go_home") == 0) {
             post_mcp_ui_act(2, 0, "");
-            mcp_reply_text(sid, eid, id_n, "returned home", false);
+            mcp_reply_text(sid, eid, id_n, "returned to app list home screen", false);
+            return OPRT_OK;
+        }
+        if (strcmp(tname, "go_standby") == 0) {
+            post_mcp_ui_act(8, 0, "");
+            mcp_reply_text(sid, eid, id_n, "returned to standby screen", false);
+            return OPRT_OK;
+        }
+        if (strcmp(tname, "exit_wakeup") == 0) {
+            g_ai.continuous_active = false;
+            PR_NOTICE("[TappAI][MCP] exit_wakeup -> continuous_active=false (will return to idle after reply)");
+            mcp_reply_text(sid, eid, id_n, "exiting wakeup mode after brief goodbye", false);
             return OPRT_OK;
         }
         if (strcmp(tname, "open_settings") == 0) {
@@ -950,20 +972,14 @@ static OPERATE_RET ai_mcp_cb(CHAR_T *sid, CHAR_T *eid, CONST ty_cJSON *json, VOI
 static int32_t listen_start_internal_ex(int32_t mode, bool allow_break, bool wait_quiet, bool keep_preroll);
 static int32_t listen_start_internal(int32_t mode, bool allow_break, bool wait_quiet);
 
-/* ---- Local KWS ("你好涂鸦") ---- */
+/* ---- Local KWS ("你好涂鸦") ----
+ * Runs inside the T5AI KWS audio callback thread (small stack & holds KWS lock).
+ * NEVER call tkl_kws_disable(), tuya_ai_player_stop(), or lv_vendor_disp_lock() here!
+ * Defer all heavy work safely to ai_upload_thread (16KB PSRAM stack). */
 static void kws_wakeup_cb(TKL_KWS_WAKEUP_WORD_E word)
 {
-    PR_NOTICE("[TappAI] KWS wakeup word=%d (disable KWS & start conversation)", (int)word);
-    tapp_power_wake();
-    if (g_ai.agent_ready) {
-        suspend_kws_for_conv();
-        listen_start_internal(1, true, true);
-    }
-    if (g_ai.ai_cb_id >= 0) {
-        post_async(ASYNC_AI, g_ai.ai_cb_id, AI_EVT_WAKEUP, (int32_t)word, 0);
-    } else if (!g_ai.app_owns_ai && g_ai.sys_assistant_cfg) {
-        sys_bar_schedule_update(AI_STATE_LISTENING, "你好涂鸦 · 请说话", true);
-    }
+    g_ai.pending_kws_word = (int32_t)word;
+    g_ai.pending_kws_wake = true;
 }
 
 static void ensure_vad_running(void)
@@ -1005,8 +1021,10 @@ static void ensure_kws_init(void)
     if (!g_ai.kws_inited) {
         if (tkl_kws_init() == OPRT_OK) {
             tkl_kws_reg_wakeup_cb(kws_wakeup_cb);
+            tkl_kws_disable(); /* Stay disabled until sync_kws_policy() confirms agent_ready */
+            g_ai.kws_enabled = false;
             g_ai.kws_inited = true;
-            PR_NOTICE("[TappAI] KWS ready (你好涂鸦)");
+            PR_NOTICE("[TappAI] KWS ready (你好涂鸦, waiting for session)");
         } else {
             PR_WARN("[TappAI] tkl_kws_init failed");
         }
@@ -1070,12 +1088,13 @@ void tapp_ai_set_power_sleep(bool sleep)
 /* ---- PCM tap from tapp_audio.c (non-blocking) ---- */
 static void ai_pcm_tap(const uint8_t *data, uint32_t len)
 {
-    if ((!g_ai.listening && !g_ai.tts_playing) || !g_ai.pcm_rb || !g_ai.pcm_mtx || !data || len == 0) return;
+    if ((!g_ai.listening && !g_ai.tts_playing && !g_ai.barge_streaming) ||
+        !g_ai.pcm_rb || !g_ai.pcm_mtx || !data || len == 0) return;
     tal_mutex_lock(g_ai.pcm_mtx);
     uint32_t used = tuya_ring_buff_used_size_get(g_ai.pcm_rb);
-    if (g_ai.tts_playing && !g_ai.listening) {
-        /* Full-duplex barge-in pre-roll: keep latest 600ms (19200 B @ 16kHz 16-bit) of AEC-cleaned mic audio */
-        const uint32_t max_barge_preroll = 19200u;
+    if (g_ai.tts_playing && !g_ai.listening && !g_ai.barge_streaming) {
+        /* Keep rolling 800ms (25600 B) pre-roll while waiting for VAD during TTS */
+        const uint32_t max_barge_preroll = 25600u;
         if (used + len > max_barge_preroll) {
             uint32_t drop = (used + len) - max_barge_preroll;
             if (drop > used) drop = used;
@@ -1118,6 +1137,24 @@ static void ai_upload_thread(void *arg)
     g_ai.cloud_input_open = false;
 
     while (1) {
+        /* 0. Handle deferred KWS wakeup safely on ai_upload_thread (never inside KWS audio callback) */
+        if (g_ai.pending_kws_wake) {
+            int32_t word = g_ai.pending_kws_word;
+            g_ai.pending_kws_wake = false;
+            PR_NOTICE("[TappAI] KWS wakeup word=%d (handled on ai_upload_thread, ready=%d)",
+                      (int)word, g_ai.agent_ready ? 1 : 0);
+            tapp_power_wake();
+            if (g_ai.agent_ready) {
+                suspend_kws_for_conv();
+                listen_start_internal(1, true, true);
+                if (g_ai.ai_cb_id >= 0) {
+                    post_async(ASYNC_AI, g_ai.ai_cb_id, AI_EVT_WAKEUP, word, 0);
+                } else if (!g_ai.app_owns_ai && g_ai.sys_assistant_cfg) {
+                    sys_bar_schedule_update(AI_STATE_LISTENING, "你好涂鸦 · 请说话", true);
+                }
+            }
+        }
+
         /* 1. Process coalesced commands (latest-wins, NEVER blocks LVGL UI thread) */
         uint32_t cmds = 0;
         char text_copy[AI_TEXT_MAX];
@@ -1206,25 +1243,58 @@ static void ai_upload_thread(void *arg)
             }
         }
 
-        /* 1.6 Safe Voice Barge-In while AI is speaking (works in both continuous & manual modes) */
-        if (!g_ai.listening && g_ai.tts_playing && g_ai.agent_ready && g_ai.vad_inited) {
+        /* 1.6 Instant Voice Barge-In during TTS:
+         * On T5AI, running software Opus encoding simultaneously with MP3 TTS decoding starves both
+         * (causing TTS stutter & 1 pkt/1.5s upload lag). So as soon as AEC+VAD detects user speech:
+         *   1) Stop local MP3 player immediately (0ms silence + frees 100% CPU for Opus upload),
+         *   2) Send CHAT_BREAK + tuya_ai_input_start(TRUE) while KEEPING the 500ms pre-roll in pcm_rb,
+         *   3) Stream the pre-rolled interrupting words + live speech at full speed, then input_stop on VAD NONE. */
+        if (!g_ai.listening && g_ai.agent_ready && g_ai.vad_inited &&
+            (g_ai.tts_playing || g_ai.barge_streaming)) {
             uint32_t now_bi = (uint32_t)tal_system_get_millisecond();
-            if (g_ai.tts_start_ms != 0 && (now_bi - g_ai.tts_start_ms) >= 350u) {
-                if (tkl_vad_get_status() == TKL_VAD_STATUS_SPEECH) {
-                    if (g_ai.barge_speech_ms == 0) {
-                        g_ai.barge_speech_ms = now_bi;
-                        PR_NOTICE("[TappAI][BARGE] VAD speech detected during TTS");
-                    } else if ((now_bi - g_ai.barge_speech_ms) >= 80u) {
-                        PR_NOTICE("[TappAI] Voice barge-in during TTS -> listen_start (keep 600ms pre-roll)");
-                        g_ai.barge_speech_ms = 0;
-                        g_ai.tts_start_ms = 0;
-                        listen_start_internal_ex(1, true, false, true);
+            TKL_VAD_STATUS_T bi_vs = tkl_vad_get_status();
+            if (!g_ai.barge_streaming) {
+                if (g_ai.tts_playing && g_ai.tts_start_ms != 0 && (now_bi - g_ai.tts_start_ms) >= 350u &&
+                    bi_vs == TKL_VAD_STATUS_SPEECH) {
+                    PR_NOTICE("[TappAI][BARGE] VAD speech during TTS -> stop TTS & upload 500ms pre-roll");
+                    g_ai.barge_streaming = true;
+                    g_ai.barge_speech_ms = now_bi;
+                    /* 1. Stop local MP3 playback immediately so CPU is 100% free for Opus */
+                    local_silence_now();
+                    tapp_audio_set_ai_mic_active(true);
+                    set_state(AI_STATE_LISTENING);
+                    /* 2. Cancel old cloud turn and start new audio stream (KEEPING 500ms pre-roll in pcm_rb!) */
+                    if (g_ai.cloud_input_open) {
+                        tuya_ai_input_stop();
+                        g_ai.cloud_input_open = false;
                     }
-                } else {
-                    g_ai.barge_speech_ms = 0;
+                    tuya_ai_agent_event(AI_EVENT_CHAT_BREAK, 0);
+                    tuya_ai_input_start(TRUE);
+                    g_ai.cloud_input_open = true;
                 }
             } else {
-                g_ai.barge_speech_ms = 0;
+                /* Already streaming barge-in speech at full speed: stop when VAD returns NONE (or 15s max) */
+                uint32_t dur = now_bi - g_ai.barge_speech_ms;
+                if (bi_vs == TKL_VAD_STATUS_NONE || dur >= 15000u) {
+                    PR_NOTICE("[TappAI][BARGE] Barge-in speech ended (dur=%u ms) -> input_stop",
+                              (unsigned)dur);
+                    g_ai.barge_streaming = false;
+                    g_ai.barge_speech_ms = 0;
+                    g_ai.perf_stop_ms = now_bi;
+                    g_ai.perf_got_asr = false;
+                    g_ai.perf_got_nlg = false;
+                    g_ai.perf_got_tts = false;
+                    if (g_ai.cloud_input_open) {
+                        flush_pcm_tail(slice);
+                        tuya_ai_input_stop();
+                        g_ai.cloud_input_open = false;
+                    }
+                    g_ai.accept_downlink = true;
+                    if (!g_ai.tts_playing && !g_ai.listening) {
+                        tapp_audio_set_ai_mic_active(false);
+                        set_state(AI_STATE_THINKING);
+                    }
+                }
             }
         } else {
             g_ai.barge_speech_ms = 0;
@@ -1315,11 +1385,11 @@ static void ai_upload_thread(void *arg)
             }
         }
 
-        /* 3. Drain available PCM slices only when cloud input is open */
-        if (!g_ai.listening || !g_ai.agent_ready || !g_ai.cloud_input_open) {
-            /* Keep ~400ms pre-roll in pcm_rb while waiting for speech in auto-VAD mode */
+        /* 3. Drain available PCM slices whenever cloud input is open (normal listening OR full-duplex barge-in) */
+        if ((!g_ai.listening && !g_ai.barge_streaming) || !g_ai.agent_ready || !g_ai.cloud_input_open) {
+            /* Keep ~500ms pre-roll in pcm_rb while waiting for speech */
             if (g_ai.listening && g_ai.listen_mode == 1 && g_ai.pcm_rb && g_ai.pcm_mtx) {
-                const uint32_t max_preroll = 12800; /* 400ms @ 16kHz 16-bit mono */
+                const uint32_t max_preroll = 16000; /* 500ms @ 16kHz 16-bit mono */
                 tal_mutex_lock(g_ai.pcm_mtx);
                 uint32_t used = tuya_ring_buff_used_size_get(g_ai.pcm_rb);
                 if (used > max_preroll) {
@@ -1331,7 +1401,7 @@ static void ai_upload_thread(void *arg)
             continue;
         }
         bool sent = false;
-        while (g_ai.listening && g_ai.agent_ready && g_ai.cloud_input_open && g_ai.pcm_rb && g_ai.pcm_mtx) {
+        while ((g_ai.listening || g_ai.barge_streaming) && g_ai.agent_ready && g_ai.cloud_input_open && g_ai.pcm_rb && g_ai.pcm_mtx) {
             uint32_t n = 0;
             tal_mutex_lock(g_ai.pcm_mtx);
             uint32_t avail = tuya_ring_buff_used_size_get(g_ai.pcm_rb);
@@ -1372,14 +1442,11 @@ static int player_state_evt_cb(void *data)
             tuya_ring_buff_reset(g_ai.pcm_rb);
             tal_mutex_unlock(g_ai.pcm_mtx);
         }
-        tapp_audio_set_ai_mic_active(true); /* Keep AEC mic tap active for 600ms barge-in pre-roll */
+        tapp_audio_set_ai_mic_active(true); /* Keep AEC mic tap active for 500ms barge-in pre-roll */
         tapp_audio_set_tts_playing_flag(true);
-        /* Also allow "你好涂鸦" wake-word barge-in during TTS (disabled again as soon as TTS stops or barges in) */
-        if (g_ai.kws_inited && !g_ai.kws_enabled) {
-            if (tkl_kws_enable() == OPRT_OK) {
-                g_ai.kws_enabled = true;
-            }
-        }
+        /* Keep KWS disabled during TTS to avoid "wukong kws feed overflow 640" & CPU starvation;
+         * full-duplex VAD barge-in handles ANY speech interruption (including "你好涂鸦") directly! */
+        suspend_kws_for_conv();
         PR_NOTICE("[TappAI] TTS playing (cont=%d vad=%d kws=%d)",
                   g_ai.continuous_active ? 1 : 0,
                   g_ai.vad_inited ? (int)tkl_vad_get_status() : -1,
@@ -1390,14 +1457,17 @@ static int player_state_evt_cb(void *data)
     } else if (ev->state == AI_PLAYER_STOPPED) {
         g_ai.tts_playing = false;
         g_ai.tts_start_ms = 0;
-        g_ai.barge_speech_ms = 0;
-        if (!g_ai.listening) {
+        if (!g_ai.listening && !g_ai.barge_streaming) {
+            g_ai.barge_speech_ms = 0;
             tapp_audio_set_ai_mic_active(false);
         }
         tapp_audio_set_tts_playing_flag(false);
         if (g_ai.ai_cb_id >= 0) post_async(ASYNC_AI, g_ai.ai_cb_id, AI_EVT_TTS_STOP, 0, 0);
         if (g_ai.tts_cb_id >= 0) post_async(ASYNC_TTS, g_ai.tts_cb_id, TTS_EVT_STOP, 0, 0);
-        if (g_ai.continuous_active && g_ai.agent_ready && !g_ai.listening) {
+        if (g_ai.barge_streaming) {
+            /* Full-duplex barge-in is actively streaming user speech to cloud: do NOT reset or restart listening */
+            set_state(AI_STATE_LISTENING);
+        } else if (g_ai.continuous_active && g_ai.agent_ready && !g_ai.listening) {
             PR_NOTICE("[TappAI] Continuous wake: resume listening after TTS (no break)");
             listen_start_internal(1, false, false);
         } else if (!g_ai.listening && g_ai.agent_ready) {
@@ -1429,6 +1499,9 @@ static OPERATE_RET ai_out_event_cb(AI_EVENT_TYPE type, AI_PACKET_PT ptype, AI_EV
         } else if (type == AI_EVENT_END && ptype == AI_PT_AUDIO) {
             if (!g_ai.accept_downlink) return OPRT_OK;
             tuya_ai_player_feed(g_ai.tts_player, NULL, 0);
+        } else if (type == AI_EVENT_CHAT_EXIT) {
+            PR_NOTICE("[TappAI] Cloud AI_EVENT_CHAT_EXIT -> exiting continuous wakeup");
+            g_ai.continuous_active = false;
         } else if (type == AI_EVENT_CHAT_BREAK) {
             /* Cloud sends CHAT_BREAK to cancel the PREVIOUS turn before streaming the NEW turn's
              * ASR/NLG/TTS. Only stop currently playing audio — NEVER clear g_ai.accept_downlink! */
@@ -1719,7 +1792,7 @@ static int session_init_cb(void *data)
 
 static void init_agent_once(void)
 {
-    if (g_ai.agent_ready) return;
+    if (g_ai.agent_inited) return;
 
 #if defined(ENABLE_AI_PLAYER) && (ENABLE_AI_PLAYER == 1)
     if (!g_ai.player_ready) {
@@ -1754,13 +1827,21 @@ static void init_agent_once(void)
     cfg.output.alert_cb = ai_out_alert_cb;
 
     if (tuya_ai_agent_init(&cfg) == OPRT_OK) {
+        g_ai.agent_inited = true;
         tuya_ai_agent_mcp_set_cb(ai_mcp_cb, NULL);
         tal_event_subscribe(EVENT_AI_CLIENT_RUN, "tapp_ai_sess", session_init_cb, SUBSCRIBE_TYPE_NORMAL);
-        tuya_ai_agent_crt_session("", 0, 0, NULL, 0);
-        g_ai.agent_ready = true;
-        set_state(AI_STATE_IDLE);
-        sync_kws_policy();
-        PR_NOTICE("[TappAI] tuya_ai_agent initialized (system MCP enabled)");
+        /* Do NOT set agent_ready or enable KWS until tuya_ai_agent_crt_session() actually succeeds
+         * (usually inside session_init_cb when EVENT_AI_CLIENT_RUN fires), otherwise early KWS
+         * wakeup calls tuya_ai_audio_input() on a NULL session (MemFault at 0x0000004c)! */
+        if (tuya_ai_agent_crt_session("", 0, 0, NULL, 0) == OPRT_OK) {
+            g_ai.agent_ready = true;
+            set_state(AI_STATE_IDLE);
+            sync_kws_policy();
+            PR_NOTICE("[TappAI] tuya_ai_agent initialized & session ready (MCP enabled)");
+        } else {
+            g_ai.agent_ready = false;
+            PR_NOTICE("[TappAI] tuya_ai_agent initialized (waiting for EVENT_AI_CLIENT_RUN before enabling KWS)");
+        }
     } else {
         set_err_text("AI Agent 初始化失败", -1);
     }
@@ -1868,8 +1949,8 @@ void tapp_ai_boot(void)
 
     THREAD_CFG_T up_cfg;
     memset(&up_cfg, 0, sizeof(up_cfg));
-    up_cfg.stackDepth = 1024 * 8;
-    up_cfg.priority   = THREAD_PRIO_3;
+    up_cfg.stackDepth = 1024 * 16;
+    up_cfg.priority   = THREAD_PRIO_2;
     up_cfg.thrdname   = "tapp_ai_up";
     up_cfg.psram_mode = 1;
     tal_thread_create_and_start(&g_ai.upload_thrd, NULL, NULL, ai_upload_thread, NULL, &up_cfg);
@@ -2008,7 +2089,7 @@ static int32_t listen_start_internal_ex(int32_t mode, bool allow_break, bool wai
 
     uint32_t now_ms = (uint32_t)tal_system_get_millisecond();
     g_ai.vad_saw_speech = keep_preroll;
-    g_ai.vad_used_mic_fb = false;
+    g_ai.vad_used_mic_fb = keep_preroll; /* On barge-in, use 950ms quiet end-of-speech so VAD blip doesn't cut off early */
     g_ai.vad_start_ms = now_ms;
     g_ai.vad_speech_ms = keep_preroll ? now_ms : 0;
     g_ai.vad_silence_ms = 0;
@@ -2105,6 +2186,7 @@ int32_t tapp_ai_send_text(const char *text)
 void tapp_ai_interrupt(void)
 {
     g_ai.listening = false;
+    g_ai.barge_streaming = false;
     g_ai.continuous_active = false;
     g_ai.tts_start_ms = 0;
     g_ai.barge_speech_ms = 0;

@@ -130,8 +130,9 @@ static void user_main(void)
     init_home_button();
 #endif
 
-    /* Single FreeRTOS task runs LVGL + WAMR + LodePNG (64 KB stack in PSRAM) */
-    lv_vendor_start(5, 1024 * 64);
+    /* Single FreeRTOS task runs LVGL + WAMR + LodePNG (64 KB stack in PSRAM).
+     * Use THREAD_PRIO_4 (low priority) so UI animations NEVER preempt MP3 audio playback or AI VAD/Opus! */
+    lv_vendor_start(THREAD_PRIO_4, 1024 * 64);
 }
 
 #if OPERATING_SYSTEM == SYSTEM_LINUX

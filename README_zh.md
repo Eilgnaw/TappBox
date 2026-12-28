@@ -14,7 +14,7 @@
 
 - **WAMR WebAssembly 沙箱小程序容器**
   - 内置 **WAMR 2.2.0** 解释器（PSRAM 托管堆）与自定义 `.tapp` v2 打包格式（含 CRC32 校验、JSON 清单与内嵌 PNG/WAV 资源）。
-  - 提供完整的 C SDK（`sdk/c/tapp_sdk.h`）：UI 控件、RGB565 2D 画布与粒子渲染、多页路由动画、定时器、KV 存储、HTTP/TCP/HTTPD/MQTT 网络、局域网发现、音频播放/录音、六轴 IMU、AI 语音/工具调用等 10+ 原生桥接能力。
+  - 提供完整的 C SDK（`sdk/c/tapp_sdk.h`）：UI 控件、RGB565 2D 画布与粒子渲染、多页路由动画、定时器、KV 存储、HTTP/TCP/HTTPD/MQTT 网络、局域网发现、音频播放/录音、六轴 IMU，以及**动态 MCP Tool 注册能力**，让任意小程序都能在运行时把自定义功能暴露给 AI 语音助手直接语音操控。
   - **动态安装与安全隔离**：支持从 **SD 卡（`/sdcard`）** 或 **局域网 HTTP 应用商店** 动态下载安装 `.tapp` 小程序；小程序运行异常（Trap）时自动安全回收并返回桌面，不影响系统稳定。
 - **全双工 AI 语音伴侣 + 灵动表情桌宠**
   - 基于 **TuyaOpen AI** 实现 **Opus 实时上行 + 流式 MP3 TTS 播报 + 本地「你好涂鸦」KWS 唤醒 + 硬件 AEC/VAD**。
@@ -126,7 +126,29 @@ examples/my_app/
 | `TAPP_EXPORT void page_on_load(int32_t page_id, int32_t param)` | 使用 `sys_ui_*` 构建当前页面的 LVGL 控件 |
 | `TAPP_EXPORT void on_ui_event(int32_t cb_id, int32_t event_type)` | 处理按钮点击（`TAPP_EVENT_CLICK`）和定时器（`TAPP_EVENT_TIMER`） |
 | `TAPP_EXPORT void app_on_tick(void)` | 周期性动画/游戏主循环（间隔由 `manifest.json` 的 `tickMs` 指定） |
+| `TAPP_EXPORT void on_ai_tool(int32_t cb_id, int32_t args_len)` | 可选：当 AI 语音助手调用本小程序动态注册的 MCP Tool 时触发的回调 |
 | `TAPP_EXPORT void app_on_destroy(void)` | 退出小程序时的清理回调 |
+
+#### 动态注册 MCP Tool（让 AI 语音直接操控小程序）
+
+每个小程序都可以在运行时通过 `sys_ai_register_tool()` 动态注册最多 **8 个自定义 MCP Tool**。小程序运行期间，系统 AI 语音助手会自动发现这些工具并支持自然语言语音调用；退出小程序时工具会自动注销清理：
+
+```c
+#define TOOL_RESET_SCORE 1
+
+TAPP_EXPORT void app_on_launch(void) {
+    /* 动态向 AI 语音助手注册一个 MCP Tool */
+    sys_ai_register_tool("reset_score", "将当前游戏分数清零重新开始", TOOL_RESET_SCORE);
+}
+
+TAPP_EXPORT void on_ai_tool(int32_t cb_id, int32_t args_len) {
+    char args[256] = {0};
+    if (args_len > 0) sys_ai_read_tool_args(args, sizeof(args));
+    if (cb_id == TOOL_RESET_SCORE) {
+        /* 响应 AI 语音调用，执行小程序内部逻辑 */
+    }
+}
+```
 
 ### 2. 创建、编译、打包与部署流程
 
@@ -166,7 +188,7 @@ python3 tools/tapp.py pack examples/my_app -o store/my_app.tapp
 - 功能需求：<在这里描述你想做的小程序，例如：“一个番茄钟专注计时器，外圈用圆弧显示倒计时进度，点击切换开始/暂停，结束时播放提示音并记录今日完成次数”>
 - 屏幕适配：466×466 圆形 AMOLED（纯黑 #000000 背景，可点击按钮放在圆内安全区，避开四角约 60px）
 - 独立 Wasm C 环境：不依赖 libc 的 printf/malloc，使用静态数组和 `tapp_sdk.h` 提供的宿主接口
-- 使用 `TAPP_EXPORT` 导出 `app_on_launch`、`page_on_load`、`on_ui_event`、`app_on_tick`（如需要）和 `app_on_destroy`
+- 使用 `TAPP_EXPORT` 导出 `app_on_launch`、`page_on_load`、`on_ui_event`、`app_on_tick`（如需要）、`on_ai_tool`（如需用 `sys_ai_register_tool` 动态注册 MCP Tool）和 `app_on_destroy`
 - 写完 `manifest.json` 和 `main.c` 后，执行以下命令验证编译与打包：
   `python3 tools/tapp.py build examples/<你的应用目录名>`
   `python3 tools/tapp.py pack examples/<你的应用目录名> -o store/<你的应用目录名>.tapp`

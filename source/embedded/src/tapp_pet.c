@@ -362,6 +362,14 @@ static void pet_anim_cb(lv_timer_t *t)
     (void)t;
     if (!g_visible || !g_pet_root) return;
 
+    /* Throttle animation rate during TTS playback (~16 FPS vs 30 FPS idle) to keep audio silky smooth */
+    if (g_anim_tmr) {
+        uint32_t want_period = tapp_ai_is_tts_playing() ? 60u : 33u;
+        if (g_anim_tmr->period != want_period) {
+            lv_timer_set_period(g_anim_tmr, want_period);
+        }
+    }
+
     uint32_t now = (uint32_t)tal_system_get_millisecond();
     g_frame_tick++;
 
@@ -997,7 +1005,7 @@ lv_obj_t *tapp_pet_create(lv_obj_t *parent)
     g_next_blink_ms = now + 2000u;
     g_next_gaze_ms = now + 1500u;
 
-    g_anim_tmr = lv_timer_create(pet_anim_cb, 20, NULL);
+    g_anim_tmr = lv_timer_create(pet_anim_cb, 33, NULL);
     lv_timer_pause(g_anim_tmr);
     g_sched_tmr = lv_timer_create(pet_scheduler_cb, 1000, NULL);
     g_imu_tmr = lv_timer_create(pet_imu_cb, 200, NULL);

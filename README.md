@@ -14,7 +14,7 @@
 
 - **WAMR WebAssembly Sandboxed Mini-Program Container**
   - Embedded **WAMR 2.2.0** interpreter (PSRAM-backed heap) with a custom `.tapp` v2 package format (CRC32 integrity check, JSON manifest, bundled PNG/WAV assets).
-  - Rich C SDK (`sdk/c/tapp_sdk.h`): UI widgets, RGB565 2D canvas & particle renderer, multi-page slide router, timers, KV storage, HTTP/TCP/HTTPD/MQTT networking, LAN room discovery, audio playback/recording, 6-axis IMU, and AI voice/tool bridges.
+  - Rich C SDK (`sdk/c/tapp_sdk.h`): UI widgets, RGB565 2D canvas & particle renderer, multi-page slide router, timers, KV storage, HTTP/TCP/HTTPD/MQTT networking, LAN room discovery, audio playback/recording, 6-axis IMU, and **dynamic MCP tool registration** so any mini-program can expose custom voice-callable actions to the AI assistant on the fly.
   - **Dynamic Installation & Fault Isolation**: Install `.tapp` packages dynamically from an **SD card (`/sdcard`)** or a **LAN HTTP App Store**; WebAssembly traps are caught cleanly and return to the launcher without crashing the firmware.
 - **Full-Duplex AI Voice Companion & Emoji Pet**
   - Powered by **TuyaOpen AI** with **Opus uplink + streaming MP3 TTS + local KWS wake-word ("你好涂鸦") + hardware AEC/VAD**.
@@ -125,7 +125,29 @@ A mini-program implements up to 5 exported lifecycle hooks:
 | `TAPP_EXPORT void page_on_load(int32_t page_id, int32_t param)` | Build LVGL UI widgets for the current page via `sys_ui_*` |
 | `TAPP_EXPORT void on_ui_event(int32_t cb_id, int32_t event_type)` | Handle button clicks (`TAPP_EVENT_CLICK`) and timers (`TAPP_EVENT_TIMER`) |
 | `TAPP_EXPORT void app_on_tick(void)` | Periodic game/animation loop (interval set by `tickMs` in `manifest.json`) |
+| `TAPP_EXPORT void on_ai_tool(int32_t cb_id, int32_t args_len)` | Optional callback invoked when the AI voice assistant calls a dynamically registered MCP tool |
 | `TAPP_EXPORT void app_on_destroy(void)` | Cleanup hook when the user exits |
+
+#### Dynamic MCP Tool Registration (Voice-Control Any Mini-Program)
+
+Mini-programs can dynamically register up to **8 custom MCP tools** at runtime via `sys_ai_register_tool()`. While the app is active, the TuyaOpen AI voice assistant automatically discovers these tools and can invoke them by voice — and they are automatically unregistered when the mini-program exits:
+
+```c
+#define TOOL_RESET_SCORE 1
+
+TAPP_EXPORT void app_on_launch(void) {
+    /* Dynamically expose an MCP tool to the AI voice assistant */
+    sys_ai_register_tool("reset_score", "Reset the current game score to zero", TOOL_RESET_SCORE);
+}
+
+TAPP_EXPORT void on_ai_tool(int32_t cb_id, int32_t args_len) {
+    char args[256] = {0};
+    if (args_len > 0) sys_ai_read_tool_args(args, sizeof(args));
+    if (cb_id == TOOL_RESET_SCORE) {
+        /* Handle voice command inside your mini-program */
+    }
+}
+```
 
 ### 2. Build, Pack & Test Loop
 
@@ -165,7 +187,7 @@ Requirements:
 - App idea: <describe your app/game here, e.g. "A Pomodoro focus timer with circular progress arc, chime sound, and tap-to-pause">
 - Target display: 466x466 circular AMOLED (pure black #000000 background; keep interactive buttons inside the circular safe zone, ~60px away from corners)
 - Freestanding Wasm C: do NOT depend on libc printf/malloc; use small static buffers and the helper functions in `tapp_sdk.h`
-- Export `app_on_launch`, `page_on_load`, `on_ui_event`, `app_on_tick` (if needed), and `app_on_destroy` with `TAPP_EXPORT`
+- Export `app_on_launch`, `page_on_load`, `on_ui_event`, `app_on_tick` (if needed), `on_ai_tool` (if registering dynamic MCP tools via `sys_ai_register_tool`), and `app_on_destroy` with `TAPP_EXPORT`
 - After writing `manifest.json` and `main.c`, build and pack it with:
   `python3 tools/tapp.py build examples/<your_app_name>`
   `python3 tools/tapp.py pack examples/<your_app_name> -o store/<your_app_name>.tapp`

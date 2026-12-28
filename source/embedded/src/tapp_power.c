@@ -112,13 +112,16 @@ static bool sample_battery_adc_mv(int32_t *out_adc_mv)
     int32_t mx = -1;
     int valid = 0;
 
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < 4; i++) {
         int32_t v = 0;
         if (tkl_adc_read_voltage(BAT_ADC_PORT, &v, 1) == OPRT_OK && v >= 0) {
             valid++;
             sum += v;
             if (v < mn) mn = v;
             if (v > mx) mx = v;
+        } else {
+            /* Abort immediately on ADC error so we never block/spam AP-CP IPC */
+            return false;
         }
         tal_system_sleep(2);
     }
@@ -142,8 +145,9 @@ static void apply_low_power_policy(void)
     save_en = g_save_mode;
     if (g_pwr_mtx) tal_mutex_unlock(g_pwr_mtx);
 
-    /* Enable CPU & Wi-Fi low power when screen is off, or when on battery with save mode enabled */
-    bool want_lp = scr_off || (save_en && on_bat);
+    /* Never throttle CPU/Wi-Fi while AI voice conversation / TTS is actively running */
+    bool ai_busy = tapp_ai_is_busy();
+    bool want_lp = !ai_busy && (scr_off || (save_en && on_bat));
     uint32_t want_dtim = scr_off ? 5u : 2u;
 
     if (want_lp) {
@@ -427,12 +431,30 @@ static void power_monitor_thread(void *arg)
             }
         }
 
-        /* 2. Periodic battery ADC + charging pin check (2s awake, 5s sleeping) */
-        uint32_t interval_ms = g_screen_off ? 5000u : 2000u;
-        if ((now - last_adc_ms) >= interval_ms) {
+        /* 2. Sync LP policy immediately when AI conversation starts/ends */
+        {
+            static bool last_ai_busy = false;
+            bool cur_ai_busy = tapp_ai_is_busy();
+            if (cur_ai_busy != last_ai_busy) {
+                last_ai_busy = cur_ai_busy;
+                apply_low_power_policy();
+            }
+        }
+
+        /* 3. Periodic battery ADC + charging pin check (skip while AI is actively conversing/playing) */
+        static uint32_t adc_fail_backoff_ms = 0;
+        uint32_t interval_ms = g_screen_off ? 10000u : 5000u;
+        if (adc_fail_backoff_ms > interval_ms) interval_ms = adc_fail_backoff_ms;
+        if (!tapp_ai_is_busy() && (now - last_adc_ms) >= interval_ms) {
             last_adc_ms = now;
             log_div++;
-            update_battery_reading((log_div % 15u) == 0u);
+            bool prev_valid = g_info.valid;
+            update_battery_reading((log_div % 12u) == 0u);
+            if (!g_info.valid && !prev_valid) {
+                adc_fail_backoff_ms = 30000u; /* Back off to 30s if ADC read fails */
+            } else {
+                adc_fail_backoff_ms = 0;
+            }
         }
 
         tal_system_sleep(g_screen_off ? 80 : 40);

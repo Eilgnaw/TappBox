@@ -1087,46 +1087,33 @@ static void build_lock_watchface(void) {
     lv_obj_add_event_cb(g_lock, lock_touch_cb, LV_EVENT_PRESSING, NULL);
     lv_obj_add_event_cb(g_lock, lock_touch_cb, LV_EVENT_RELEASED, NULL);
 
-    /* Page 0: Digital Clock Watchface */
+    /* Page 0: Minimalist Pure-Black AMOLED Clock Watchface */
     g_lock_clock_page = lv_obj_create(g_lock);
     lv_obj_remove_style_all(g_lock_clock_page);
     lv_obj_set_size(g_lock_clock_page, WATCH_SIZE, WATCH_SIZE);
     lv_obj_set_pos(g_lock_clock_page, 0, 0);
     lv_obj_set_style_radius(g_lock_clock_page, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(g_lock_clock_page, lv_color_hex(0x091121), 0);
-    lv_obj_set_style_bg_grad_color(g_lock_clock_page, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_bg_grad_dir(g_lock_clock_page, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_color(g_lock_clock_page, lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(g_lock_clock_page, LV_OPA_COVER, 0);
     lv_obj_remove_flag(g_lock_clock_page, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(g_lock_clock_page, LV_OBJ_FLAG_SCROLLABLE);
 
-    /* Outer 60-second glowing sweep arc */
-    g_sec_arc = lv_arc_create(g_lock_clock_page);
-    lv_obj_set_size(g_sec_arc, 454, 454);
-    lv_obj_center(g_sec_arc);
-    lv_arc_set_range(g_sec_arc, 0, 59);
-    lv_arc_set_rotation(g_sec_arc, 270);
-    lv_arc_set_bg_angles(g_sec_arc, 0, 360);
-    lv_obj_remove_style(g_sec_arc, NULL, LV_PART_KNOB);
-    lv_obj_remove_flag(g_sec_arc, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_arc_width(g_sec_arc, 4, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(g_sec_arc, 4, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(g_sec_arc, lv_color_hex(0x111C2E), LV_PART_MAIN);
-    lv_obj_set_style_arc_color(g_sec_arc, lv_color_hex(0x38BDF8), LV_PART_INDICATOR);
+    /* Outer blue arc removed for clean minimalist watchface */
+    g_sec_arc = NULL;
 
-    /* 12 subtle radial hour tick markers around inner bezel (R = 216) */
-    static const int16_t k_dx[12] = {    0,  108,  187,  216,  187,  108,    0, -108, -187, -216, -187, -108 };
-    static const int16_t k_dy[12] = { -216, -187, -108,    0,  108,  187,  216,  187,  108,    0, -108, -187 };
+    /* 12 understated monochrome bezel dots (R = 218) */
+    static const int16_t k_dx[12] = {    0,  109,  189,  218,  189,  109,    0, -109, -189, -218, -189, -109 };
+    static const int16_t k_dy[12] = { -218, -189, -109,    0,  109,  189,  218,  189,  109,    0, -109, -189 };
     for (int i = 0; i < 12; i++) {
         bool major = ((i % 3) == 0);
-        int32_t sz = major ? 6 : 4;
+        int32_t sz = major ? 4 : 2;
         lv_obj_t *tk = lv_obj_create(g_lock_clock_page);
         lv_obj_remove_style_all(tk);
         lv_obj_set_size(tk, sz, sz);
         lv_obj_set_pos(tk, WATCH_CENTER + k_dx[i] - sz / 2, WATCH_CENTER + k_dy[i] - sz / 2);
         lv_obj_set_style_radius(tk, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(tk, lv_color_hex(major ? 0x38BDF8 : 0x334155), 0);
-        lv_obj_set_style_bg_opa(tk, major ? LV_OPA_80 : LV_OPA_60, 0);
+        lv_obj_set_style_bg_color(tk, lv_color_hex(major ? 0x64748B : 0x262E3D), 0);
+        lv_obj_set_style_bg_opa(tk, LV_OPA_COVER, 0);
         lv_obj_remove_flag(tk, LV_OBJ_FLAG_CLICKABLE);
     }
 
@@ -1163,75 +1150,42 @@ static void build_lock_watchface(void) {
     lv_obj_set_style_text_font(g_lock_bat_pct, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(g_lock_bat_pct, lv_color_hex(0xE2E8F0), 0);
 
-    /* Chinese brand eyebrow */
+    /* Subtle brand eyebrow */
     lv_obj_t *br = lv_label_create(g_lock_clock_page);
-    lv_label_set_text(br, "灵犀表盒");
-    lv_obj_set_style_text_color(br, lv_color_hex(0x38BDF8), 0);
-    lv_obj_align(br, LV_ALIGN_TOP_MID, 0, 78);
+    lv_label_set_text(br, "TAPPBOX");
+    lv_obj_set_style_text_font(br, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_letter_space(br, 4, 0);
+    lv_obj_set_style_text_color(br, lv_color_hex(0x475569), 0);
+    lv_obj_align(br, LV_ALIGN_CENTER, 0, -92);
 
-    /* Centered Hero Clock */
-    lv_obj_t *clk_row = lv_obj_create(g_lock_clock_page);
-    lv_obj_remove_style_all(clk_row);
-    lv_obj_set_size(clk_row, 260, 62);
-    lv_obj_align(clk_row, LV_ALIGN_TOP_MID, 6, 114);
-    lv_obj_set_flex_flow(clk_row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(clk_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(clk_row, 6, 0);
-    lv_obj_remove_flag(clk_row, LV_OBJ_FLAG_CLICKABLE);
-
-    g_time_lbl = lv_label_create(clk_row);
+    /* Centered Hero Clock (HH:MM only, no seconds) */
+    g_time_lbl = lv_label_create(g_lock_clock_page);
     lv_label_set_text(g_time_lbl, "12:00");
     lv_obj_set_style_text_font(g_time_lbl, &lv_font_montserrat_48, 0);
-    lv_obj_set_style_text_color(g_time_lbl, lv_color_hex(0xF8FAFC), 0);
+    lv_obj_set_style_text_color(g_time_lbl, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_align(g_time_lbl, LV_ALIGN_CENTER, 0, -14);
+    g_sec_lbl = NULL;
 
-    g_sec_lbl = lv_label_create(clk_row);
-    lv_label_set_text(g_sec_lbl, ":00");
-    lv_obj_set_style_text_font(g_sec_lbl, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(g_sec_lbl, lv_color_hex(0x38BDF8), 0);
-    lv_obj_set_style_pad_bottom(g_sec_lbl, 6, 0);
+    /* Subtle minimalist divider hairline */
+    lv_obj_t *div = lv_obj_create(g_lock_clock_page);
+    lv_obj_remove_style_all(div);
+    lv_obj_set_size(div, 36, 2);
+    lv_obj_set_style_radius(div, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(div, lv_color_hex(0x1E293B), 0);
+    lv_obj_set_style_bg_opa(div, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(div, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_align(div, LV_ALIGN_CENTER, 0, 32);
 
-    /* Pure Chinese Date */
+    /* Clean Chinese Date */
     g_date_lbl = lv_label_create(g_lock_clock_page);
     lv_label_set_text(g_date_lbl, "连接网络同步时间");
     lv_obj_set_style_text_color(g_date_lbl, lv_color_hex(0x94A3B8), 0);
-    lv_obj_align(g_date_lbl, LV_ALIGN_TOP_MID, 0, 186);
+    lv_obj_align(g_date_lbl, LV_ALIGN_CENTER, 0, 62);
 
-    /* 3 Watch Complication Pills */
-    lv_obj_t *comp = lv_obj_create(g_lock_clock_page);
-    lv_obj_remove_style_all(comp);
-    lv_obj_set_size(comp, 312, 60);
-    lv_obj_align(comp, LV_ALIGN_TOP_MID, 0, 238);
-    lv_obj_set_flex_flow(comp, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(comp, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(comp, 10, 0);
-    lv_obj_remove_flag(comp, LV_OBJ_FLAG_CLICKABLE);
-
-    make_lock_complication(comp, LV_SYMBOL_WIFI,  "未联网",   0x38BDF8, &g_comp_wifi_lbl);
-    make_lock_complication(comp, LV_SYMBOL_LIST,  "14 应用",  0xA855F7, &g_comp_apps_lbl);
-    make_lock_complication(comp, LV_SYMBOL_AUDIO, "语音待命", 0x34D399, &g_comp_ai_lbl);
-
-    /* Gently bobbing swipe-up cue */
-    lv_obj_t *up_ic = lv_label_create(g_lock_clock_page);
-    lv_label_set_text(up_ic, LV_SYMBOL_UP);
-    lv_obj_set_style_text_font(up_ic, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_color(up_ic, lv_color_hex(0x38BDF8), 0);
-    lv_obj_align(up_ic, LV_ALIGN_TOP_MID, 0, 366);
-
-    lv_anim_t bob;
-    lv_anim_init(&bob);
-    lv_anim_set_var(&bob, up_ic);
-    lv_anim_set_values(&bob, 366, 356);
-    lv_anim_set_duration(&bob, 900);
-    lv_anim_set_playback_duration(&bob, 900);
-    lv_anim_set_repeat_count(&bob, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_set_exec_cb(&bob, (lv_anim_exec_xcb_t)lv_obj_set_y);
-    lv_anim_set_path_cb(&bob, lv_anim_path_ease_in_out);
-    lv_anim_start(&bob);
-
-    lv_obj_t *up_txt = lv_label_create(g_lock_clock_page);
-    lv_label_set_text(up_txt, "上滑解锁");
-    lv_obj_set_style_text_color(up_txt, lv_color_hex(0xCBD5E1), 0);
-    lv_obj_align(up_txt, LV_ALIGN_BOTTOM_MID, 0, -48);
+    /* Complication pills & swipe-up cue intentionally omitted for ultra-minimalist look */
+    g_comp_wifi_lbl = NULL;
+    g_comp_apps_lbl = NULL;
+    g_comp_ai_lbl   = NULL;
 
     /* Page 1: Circular Emoji Pet Standby Face */
     g_lock_pet_page = tapp_pet_create(g_lock);
@@ -1283,25 +1237,13 @@ static void build_lock_watchface(void) {
     lv_obj_center(sbl);
 }
 
-/* ---- Circular AMOLED Boot Animation (~1.85s) & Shutdown Overlay ---- */
-static void boot_arc_exec_cb(void *var, int32_t v) {
-    lv_arc_set_end_angle((lv_obj_t *)var, (lv_value_precise_t)v);
-}
-
-static void boot_arc_rot_cb(void *var, int32_t v) {
-    lv_arc_set_rotation((lv_obj_t *)var, (uint16_t)(v % 360));
+/* ---- Minimal Apple-Style Boot Screen (White "TappBox" + Progress Bar) & Shutdown Overlay ---- */
+static void boot_bar_exec_cb(void *var, int32_t v) {
+    lv_bar_set_value((lv_obj_t *)var, v, LV_ANIM_OFF);
 }
 
 static void boot_opa_exec_cb(void *var, int32_t v) {
     lv_obj_set_style_opa((lv_obj_t *)var, (lv_opa_t)v, 0);
-}
-
-static void boot_text_opa_cb(void *var, int32_t v) {
-    lv_obj_set_style_text_opa((lv_obj_t *)var, (lv_opa_t)v, 0);
-}
-
-static void boot_y_exec_cb(void *var, int32_t v) {
-    lv_obj_set_y((lv_obj_t *)var, v);
 }
 
 static void boot_done_cb(lv_anim_t *a) {
@@ -1327,162 +1269,48 @@ static void start_boot_animation(void) {
     lv_obj_add_flag(g_boot_ovl, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(g_boot_ovl, LV_OBJ_FLAG_SCROLLABLE);
 
-    /* Outer glowing cyan energy ring */
-    lv_obj_t *ring1 = lv_arc_create(g_boot_ovl);
-    lv_obj_set_size(ring1, 444, 444);
-    lv_obj_center(ring1);
-    lv_arc_set_bg_angles(ring1, 0, 360);
-    lv_arc_set_rotation(ring1, 270);
-    lv_arc_set_angles(ring1, 0, 0);
-    lv_obj_remove_style(ring1, NULL, LV_PART_KNOB);
-    lv_obj_remove_flag(ring1, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_arc_opa(ring1, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(ring1, 5, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_rounded(ring1, true, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(ring1, lv_color_hex(0x38BDF8), LV_PART_INDICATOR);
-
-    /* Inner violet accent arc */
-    lv_obj_t *ring2 = lv_arc_create(g_boot_ovl);
-    lv_obj_set_size(ring2, 412, 412);
-    lv_obj_center(ring2);
-    lv_arc_set_bg_angles(ring2, 0, 360);
-    lv_arc_set_rotation(ring2, 90);
-    lv_arc_set_angles(ring2, 0, 110);
-    lv_obj_remove_style(ring2, NULL, LV_PART_KNOB);
-    lv_obj_remove_flag(ring2, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_arc_opa(ring2, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(ring2, 3, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_rounded(ring2, true, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(ring2, lv_color_hex(0x818CF8), LV_PART_INDICATOR);
-
-    /* Center glowing emblem (mini dual-eye badge) */
-    lv_obj_t *badge = lv_obj_create(g_boot_ovl);
-    lv_obj_remove_style_all(badge);
-    lv_obj_set_size(badge, 116, 116);
-    lv_obj_set_pos(badge, (WATCH_SIZE - 116) / 2, 122);
-    lv_obj_set_style_radius(badge, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(badge, lv_color_hex(0x0B1528), 0);
-    lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(badge, 2, 0);
-    lv_obj_set_style_border_color(badge, lv_color_hex(0x38BDF8), 0);
-    lv_obj_set_style_opa(badge, LV_OPA_TRANSP, 0);
-    lv_obj_remove_flag(badge, LV_OBJ_FLAG_CLICKABLE);
-
-    lv_obj_t *el = lv_obj_create(badge);
-    lv_obj_remove_style_all(el);
-    lv_obj_set_size(el, 22, 32);
-    lv_obj_set_pos(el, 26, 40);
-    lv_obj_set_style_radius(el, 11, 0);
-    lv_obj_set_style_bg_color(el, lv_color_hex(0x38BDF8), 0);
-    lv_obj_set_style_bg_opa(el, LV_OPA_COVER, 0);
-    lv_obj_remove_flag(el, LV_OBJ_FLAG_CLICKABLE);
-
-    lv_obj_t *er = lv_obj_create(badge);
-    lv_obj_remove_style_all(er);
-    lv_obj_set_size(er, 22, 32);
-    lv_obj_set_pos(er, 64, 40);
-    lv_obj_set_style_radius(er, 11, 0);
-    lv_obj_set_style_bg_color(er, lv_color_hex(0x38BDF8), 0);
-    lv_obj_set_style_bg_opa(er, LV_OPA_COVER, 0);
-    lv_obj_remove_flag(er, LV_OBJ_FLAG_CLICKABLE);
-
-    /* Brand Title */
+    /* Crisp white "TappBox" wordmark */
     lv_obj_t *title = lv_label_create(g_boot_ovl);
     lv_label_set_text(title, "TappBox");
     lv_obj_set_style_text_font(title, &lv_font_montserrat_28, 0);
-    lv_obj_set_style_text_color(title, lv_color_hex(0xF8FAFC), 0);
-    lv_obj_set_style_text_opa(title, LV_OPA_TRANSP, 0);
-    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 276);
+    lv_obj_set_style_text_color(title, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_align(title, LV_ALIGN_CENTER, 0, -24);
 
-    /* Chinese Subtitle */
-    lv_obj_t *sub = lv_label_create(g_boot_ovl);
-    lv_label_set_text(sub, "灵犀表盒 · 正在唤醒");
-    lv_obj_set_style_text_color(sub, lv_color_hex(0x38BDF8), 0);
-    lv_obj_set_style_text_opa(sub, LV_OPA_TRANSP, 0);
-    lv_obj_align(sub, LV_ALIGN_TOP_MID, 0, 314);
+    /* Apple-style thin rounded progress bar */
+    lv_obj_t *bar = lv_bar_create(g_boot_ovl);
+    lv_obj_set_size(bar, 180, 6);
+    lv_obj_align(bar, LV_ALIGN_CENTER, 0, 26);
+    lv_bar_set_range(bar, 0, 100);
+    lv_bar_set_value(bar, 0, LV_ANIM_OFF);
+    lv_obj_set_style_radius(bar, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+    lv_obj_set_style_radius(bar, LV_RADIUS_CIRCLE, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(0x262626), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(0xFFFFFF), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_remove_flag(bar, LV_OBJ_FLAG_CLICKABLE);
 
-    /* Anim 1: Outer ring sweep 0 -> 360 deg */
+    /* Smooth progress fill 0 -> 100% */
     lv_anim_t a;
     lv_anim_init(&a);
-    lv_anim_set_var(&a, ring1);
-    lv_anim_set_values(&a, 0, 360);
-    lv_anim_set_duration(&a, 820);
-    lv_anim_set_exec_cb(&a, boot_arc_exec_cb);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_start(&a);
-
-    /* Anim 2: Inner accent arc gentle spin */
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, ring2);
-    lv_anim_set_values(&a, 90, 450);
-    lv_anim_set_duration(&a, 1400);
-    lv_anim_set_exec_cb(&a, boot_arc_rot_cb);
+    lv_anim_set_var(&a, bar);
+    lv_anim_set_values(&a, 0, 100);
+    lv_anim_set_delay(&a, 120);
+    lv_anim_set_duration(&a, 1300);
+    lv_anim_set_exec_cb(&a, boot_bar_exec_cb);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
     lv_anim_start(&a);
 
-    /* Anim 3: Badge fade in + gentle rise */
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, badge);
-    lv_anim_set_values(&a, 0, 255);
-    lv_anim_set_delay(&a, 120);
-    lv_anim_set_duration(&a, 480);
-    lv_anim_set_exec_cb(&a, boot_opa_exec_cb);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_start(&a);
-
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, badge);
-    lv_anim_set_values(&a, 146, 118);
-    lv_anim_set_delay(&a, 120);
-    lv_anim_set_duration(&a, 520);
-    lv_anim_set_exec_cb(&a, boot_y_exec_cb);
-    lv_anim_set_path_cb(&a, lv_anim_path_overshoot);
-    lv_anim_start(&a);
-
-    /* Anim 4: Title fade in + glide up */
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, title);
-    lv_anim_set_values(&a, 0, 255);
-    lv_anim_set_delay(&a, 380);
-    lv_anim_set_duration(&a, 420);
-    lv_anim_set_exec_cb(&a, boot_text_opa_cb);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_start(&a);
-
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, title);
-    lv_anim_set_values(&a, 276, 256);
-    lv_anim_set_delay(&a, 380);
-    lv_anim_set_duration(&a, 420);
-    lv_anim_set_exec_cb(&a, boot_y_exec_cb);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_start(&a);
-
-    /* Anim 5: Subtitle fade in */
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, sub);
-    lv_anim_set_values(&a, 0, 255);
-    lv_anim_set_delay(&a, 580);
-    lv_anim_set_duration(&a, 400);
-    lv_anim_set_exec_cb(&a, boot_text_opa_cb);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_start(&a);
-
-    /* Anim 6: Whole overlay fade out & delete */
+    /* Clean fade-out into standby screen */
     lv_anim_init(&a);
     lv_anim_set_var(&a, g_boot_ovl);
     lv_anim_set_values(&a, 255, 0);
-    lv_anim_set_delay(&a, 1420);
-    lv_anim_set_duration(&a, 420);
+    lv_anim_set_delay(&a, 1500);
+    lv_anim_set_duration(&a, 320);
     lv_anim_set_exec_cb(&a, boot_opa_exec_cb);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
     lv_anim_set_completed_cb(&a, boot_done_cb);
     lv_anim_start(&a);
-
-    /* Subtle startup chime (non-blocking) */
-    if (tapp_audio_is_ready()) {
-        tapp_audio_play_tone(880, 90);
-    }
 }
 
 void tapp_launcher_show_shutdown_ui(bool show) {
